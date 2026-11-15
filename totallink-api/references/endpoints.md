@@ -44,7 +44,8 @@
 - **GridRowData** = `{ "Key": "列名", "Type": ".NET类型名", "Value": "值" }`（结构定义在被引用的 BaseLib 程序集内，字段用法见 `BaseLib/Modules/Globle.vb:78-82` 注释与 `SysDataModel.vb` 各处 `rds.Key/.Value` 消费）。
 - **RDs**：`GridRowData[]`，单据/单行数据（主表一行）。
 - **GDs**：`GridData[]`，每个元素 `{ "RowData": GridRowData[] }`（一行一个元素），用于多行网格提交。
-- **rowData**（object）：JSON 原始数据入口；**有值时忽略 RDs**，由服务端转换为 RDs（`LinkDefine.cs:859-863, 1333-1337`）。二选一即可，建议对接方直接用 RDs。
+- **rowData**（object）：JSON 原始数据入口；**有值时忽略 RDs**，由服务端转换为 RDs（`LinkDefine.cs:859-863, 1333-1337`）。二选一即可，**建议对接方直接用 rowData，由服务端转换处理**（所有含 RDs/rowData 的接口均如此）。
+- **RDs / rowData 的值会影响模型脚本的执行替换**：传值需与模型字段对齐；二选一，推荐直接用 rowData。
 - **脚本类型枚举 eModelScriptType**（`LinkDefine.cs:427-436`，body 中传数字）：
   `0=Base, 1=新增, 2=编辑, 3=删除, 4=动作`（101+ 为 H5 族，第三方对接一般不用）。
 
@@ -65,7 +66,6 @@
 | `loginUser` | 用户代码 |
 | `loginPassword` | 密码 |
 | `loginComputer` | 客户端标识（建议传对接系统名） |
-| `getuiCID` | 推送 CID，第三方传 `""` |
 | `langcode` | 语言代码（如 `zh`/`en`），可空 |
 | `loginMode` | 登录方式枚举；`WinClientHttp` 归为 WinClient，其余归为 LinkAPP（`LINKController.cs:54-63`） |
 
@@ -75,7 +75,7 @@
 
 ```json
 // 请求
-{"loginUser":"APIUSER","loginPassword":"***","loginComputer":"ERP-INTEGRATION","getuiCID":"","langcode":"zh","loginMode":0}
+{"loginUser":"APIUSER","loginPassword":"***","loginComputer":"ERP-INTEGRATION","langcode":"zh","loginMode":0}
 // 成功响应
 {"isSuccess":"true","dataType":"String","data":"<token 字符串>","message":"Login Success","action":""}
 ```
@@ -108,10 +108,11 @@
 {
   "loginID": "<token>",
   "par": { "dmCode": "ERAQA", "dmNum": 1010, "Para": ["", "2026-06-01", "2026-06-30"], "SimpleFlag": false },
-  "RDs": [],
   "rowData": null
 }
 ```
+
+- **RDs / rowData 二选一，推荐直接用 rowData，由服务端转换处理**；二者的值会影响模型脚本中的执行替换（字段值替换），传值需与模型字段对齐。此规则适用于**所有含 RDs/rowData 参数的接口**（§4–§7、§9），下文示例统一只示范 rowData。
 
 - 无显式功能权限校验（token 有效即可查询）；模型不存在时返回**包含错误信息的 DataSet**（`DataModelController.cs:2954-2957`）——注意此时 `isSuccess` 可能仍为 `true`，**要检查 DataSet 内容/rowCount 判断空错**。
 - 连接代码为 `MULTILEVELDATA` 的多级模型走 `GetLevelData`，`data` 是嵌套 object（:2966-2970）。
@@ -138,16 +139,15 @@
   "par": {
     "dm": { "dmCode": "ERAQA", "dmNum": 1010, "Para": [] },
     "scriptType": 2,
-    "RDs": [ {"Key":"DOCNUM","Type":"System.String","Value":"QA26030001"},
-             {"Key":"STATUS","Type":"System.String","Value":"30"} ],
-    "rowData": null,
+    "rowData": { "DOCNUM": "QA26030001", "STATUS": "30" },
     "skip": "", "skipMsg": ""
   }
 }
 ```
 
 - 权限映射（:3404-3407）：`scriptType 2→FuncAccess("EDIT")`、`1→NEW`、`4→TREAT`、`3→REMOVE`；无权限 → `data="AccessFail"`。
-- 单行语义：一次提交一组 RDs（主表一行）；逐行处理请循环调用。
+- `scriptType` 与 §0.4 的 **eModelScriptType** 枚举一一对应，含义一致；**该枚举对所有接口的 scriptType 参数统一**（§5、§6、§9）。
+- 单行语义：一次提交一行数据（主表一行）；逐行处理请循环调用。
 - `data` = 影响行数（Int32）。`skip="1"` 可跳过模型的 Action 联动（:1339-1344）。
 - 成功判定看 `isSuccess` 与 `callsta`（脚本内防呆失败时 `action` 会带 confirm/prevent）。
 
@@ -155,7 +155,7 @@
 
 `POST api/DataModel/linkDMGridDataSubmit`（`DataModelController.cs:3701-3767`）
 
-- 入参 `plkDataModelWithScriptTypeGridData`（`LinkDefine.cs:1375-1409`）：`par` 在 §5 基础上以 `GDs`（`GridData[]`，每元素 `{ "RowData": [...] }`）承载多行，`RDs` 作单据头附加数据。
+- 入参 `plkDataModelWithScriptTypeGridData`（`LinkDefine.cs:1375-1409`）：`par` 在 §5 基础上以 `GDs`（`GridData[]`，每元素 `{ "RowData": [...] }`）承载多行，`RDs`（或等价的 rowData）作单据头附加数据。
 
 ```json
 {
@@ -165,7 +165,6 @@
     "scriptType": 4,
     "GDs": [ {"RowData":[{"Key":"DOCNUM","Type":"System.String","Value":"QA26030001"}]},
              {"RowData":[{"Key":"DOCNUM","Type":"System.String","Value":"QA26030002"}]} ],
-    "RDs": [],
     "rowData": null
   }
 }
@@ -185,8 +184,7 @@
   "par": {
     "dm": { "dmCode": "ERAQA", "dmNum": 1010, "Para": [] },
     "contextMenuNo": 1000,
-    "RDs": [ {"Key":"DOCNUM","Type":"System.String","Value":"QA26030001"} ],
-    "rowData": null
+    "rowData": { "DOCNUM": "QA26030001" }
   }
 }
 ```
@@ -217,7 +215,7 @@
 `POST api/DataModel/linkDMFileUpload`（`DataModelController.cs:3248-3370`）
 
 - **multipart/form-data**，不是 JSON body：
-  - 表单字段 `para`：**JSON 字符串**，结构同 §5 的 `plkDataModelDef`（loginID + par.dm/dmNum/RDs）（:3262-3268）；
+  - 表单字段 `para`：**JSON 字符串**，结构同 §5 的 `plkDataModelDef`（loginID + par.dm/dmNum/rowData）（:3262-3268）；
   - 文件字段：`Request.Files` 集合（:3285），可多文件。
 - 扩展名双名单（:3288-3303）：**白名单优先**——只允许 `.jpg/.jpeg/.png/.gif/.bmp/.webp/.pdf/.doc/.docx/.xls/.xlsx/.txt/.csv/.zip/.rar/.7z`；黑名单命中或不在白名单 → `data="InvalidFileType"`、`isSuccess=false`。
 - 存储路径由**模型脚本决定**（占位符 `#LINKLOCALPATH#`/`#LINKREPORTPATH#`/`#LINKEXPORTPATH#`，见 `GlobalFormula.vb:902-911`），控制器不落盘；上传记录写入也走模型（`M.FileUpload`，:3359）。dmCode/dmNum 须指向对应的附件模型。
@@ -225,7 +223,7 @@
 
 ```bash
 curl -X POST "https://<server>/api/DataModel/linkDMFileUpload" \
-  -F 'para={"loginID":"<token>","par":{"dm":{"dmCode":"ERAQA","dmNum":1020,"Para":[]},"scriptType":1,"RDs":[]}}' \
+  -F 'para={"loginID":"<token>","par":{"dm":{"dmCode":"ERAQA","dmNum":1020,"Para":[]},"scriptType":1,"rowData":{}}}' \
   -F "file1=@/path/report.pdf"
 ```
 

@@ -37,7 +37,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 ## 硬规则（任何步骤不得违反）
 
 0. **任务书门禁**：生成任何 XML 之前，必须先按 `references/discovery.md` 完成问卷并落盘任务书（`<CODE>#<NUM>-brief.md`），经用户确认。任务书未确认前只允许事实调查（字典查询、样例检索），不允许产出 XML。
-1. **编号直接询问用户**：`ModelCode` / `ModelNum` 向用户索取。询问时附上 `eModelAttachNum` 编号段语义（`references/samples/README.md`）供参考。
+1. **编号直接询问用户**：`ModelCode` / `ModelNum` 向用户索取。编号规则（2026-11-25 定）：`eModelAttachNum` 编号段语义（`references/samples/README.md`）**只约束附加模型**——独立主模型不受此表限制，用户指定编号直接采用；表外编号按「独立 AI 工具身份」登记，不套附加模型语义；附加模型语义不符时向用户提示并在任务书 §1 记录偏离，验收优先核对运行器行为。任务书 §1 注明编号身份判断（主模型/附加模型）。
 2. **环境相关值必须问用户，但提供默认值**：
    - 连接代码（`ConnString`，与 `--LINKSCRIPTGET@连接代码:` 同域）：默认 `LINKDB`，用户确认或改写（**仅作推荐值，不确认不落库**；`model dict` 的 conn/db 无缺省，必须问到确切值）；
    - 模块前缀（系统缩写+模块缩写）：问用户，不沿用样例值；
@@ -57,15 +57,16 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 ## 工作流
 
-1. **需求澄清 = 问卷（阶段 0 + 问题库）**：严格按 `references/discovery.md` 执行——先判定能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面；一次一题、附推荐、能查的事实不问。数据面第一件事：`model dict` 拉列清单（**首次查询前先按硬规则 10 问用户要 dmCode/dmNum/conn/db 并 `--save` 落配置**）。
+1. **需求澄清 = 问卷（阶段 0 + 问题库）**：严格按 `references/discovery.md` 执行——先判定目标（含第五目标「AI 调用」⑧，AI-only 走精简模板）与能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面；一次一题、附推荐、能查的事实不问。数据面第一件事：**L1-0 存量模型族核查**——`SEARCHLIST/10`（各环境均有，params 三参见 discovery.md）按模型代码前缀拉全量存量模型族再判缺口；然后 `model dict` 拉列清单（**首次查询前先按硬规则 10 问用户要 dmCode/dmNum/conn/db 并 `--save` 落配置**；`SYSTEMCODE/30` 报错按 `references/environments.md` 的三参兜底走，不走 SQL 反推）。
    *完成判据：能力清单、模型族构成、列清单、参数表全部齐备。*
 2. **落盘任务书**：按 `discovery.md` 模板写 `<CODE>#<NUM>-brief.md`，交用户确认。**未确认不得生成 XML**（硬规则 0）。
 3. **找模板与能力发现**：
+   - **先查存量模型族**（2026-11-25 定，先于 tools search）：`SEARCHLIST/10` params `["<前缀>","",""]` 拉全量族清单——`tools search` 关键字覆盖不到辅助模型，曾因漏查 13 个存量模型绕路 8 轮；
    - 已存在同类模型 → `python3 scripts/tlk.py model export <代码> <编号> -o tmpl.xml`，以它为模板；
    - 不确定该编号/该业务是否已有模型 → `python3 scripts/tlk.py tools search <关键字>`；
    - 模板型内容（H5LIST/H5PARA/500 表单 JSON）从样例索引（`references/samples-index.md`）或任务书 §6 指定的来源克隆，只替换 `#列名#` 与列名。
-   *完成判据：手上有 1 个可参照的模型 XML 或样例。*
-4. **生成 XML**：按 `references/fields.md` 的元素顺序与取值规范产出，文件名 `CODE#NUM-描述.xml`；FB 模型族一次生成主模型 + 500 伴生模型。
+   *完成判据：手上有 1 个可参照的模型 XML 或样例，或明确结论「无同前缀存量模型」。*
+4. **生成 XML**：按 `references/fields.md` 的元素顺序与取值规范产出，文件名 `CODE#NUM-描述.xml`；FB 模型族一次生成主模型 + 500 伴生模型。生成前对照 **`references/sql-pitfalls.md`**（CTE 分号、bit 聚合等运行期陷阱）；**目标环境含 AI 调用时必读 `references/aiaction-authoring.md`**（占位符红线、守卫判据、批量写入、动作模型行为）。
 5. **静态诊断**：`python3 scripts/tlk.py model validate <file.xml> [代码 编号] [--env fb|app]`，把 `error` 全部修掉；`warning` 逐条判定「是不是我这次的写法问题」。
    模型已经能在设计态跑通之后（第 2 轮迭代起），先跑第 7 步拿到 `columns`，再 `validate <file> <代码> <编号> --columns <逗号分隔列名>` 把 CubeSetting 覆盖检查接上——首次生成时列名还是纸面设计，跳过这条即可。
    *完成判据：`summary.error == 0`。*
@@ -73,7 +74,8 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
    *完成判据：返回 `status: ok` 且 `action` 符合预期（新建应为 `created`）。*
 7. **设计态运行**：`python3 scripts/tlk.py model run <代码> <编号> --params-json '[...]'`。
    - `columns` 与任务书 §4 的输出列对齐，`captions` 反映 CubeSetting 是否生效；
-   - 写脚本/模板用 `--script-type <非 0>` 只看 `formattedScript`，不碰数据库。
+   - 写脚本/模板用 `--script-type <非 0>` 只看 `formattedScript`，不碰数据库（写库类模型验证只能真实执行，验收断言带清理回查——见 `discovery.md` §8）；
+   - 动作模型（scriptType=4）执行行为（data=1 不回带、超时、中断续跑、禁并发）见 `references/aiaction-authoring.md`「动作模型」节。
    *完成判据：`scriptType=0` 时返回预期列与非空 `rows`（确实无数据的模型则 `rowCount` 可解释）。*
 8. **两层验收（对照任务书 §8）**：
    - 可执行断言（agent 跑）：validate 无 error、run 列对齐、模板 scriptType 的 `formattedScript` 无残留占位符（`{N}`/`#列名#`）；
@@ -89,7 +91,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 诊断 `code` 全表、`dict` 的 `CONFIG` 降级路径、`run`/`import` 的 `error` 对照表都在 **`references/errors.md`**。速记：
 
 - **结构类**（`STRUCTURE` / `SYSMODELFLAG` / `EXPECT_MISMATCH`）→ 改 XML，对照 `fields.md`
-- **写法类**（`PARAM_INDEX_UNDEFINED` / `ROW_TOKEN_IN_QUERY` / `OLD_SEPARATOR` / `FLAG_*` / `MODELSETTING_*`）→ 对照 `link-flags.md`、`placeholders.md`、`modelsetting.md`
+- **写法类**（`PARAM_INDEX_UNDEFINED` / `ROW_TOKEN_IN_QUERY` / `OLD_SEPARATOR` / `FLAG_*` / `MODELSETTING_*` / `PH_*` / `SQL_CTE_LEADING` / `USAGE_SCRIPT`）→ 对照 `link-flags.md`、`placeholders.md`、`modelsetting.md`、`aiaction-authoring.md`、`sql-pitfalls.md`
 - **覆盖类**（`CUBE_*` / `FAMILY_*`）→ 对照 `endpoints.md`、`datasearch-windows.md`
 - **交付门槛**：`summary.error == 0`。error 级里不应有"其实能跑"的项——遇到即记下来当场校准，别让 agent 学会不信任 error
 
@@ -98,6 +100,9 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 | 任务 | 必读 |
 |------|------|
 | 任何模型需求（第一入口） | `references/discovery.md`（问卷 + 任务书模板） |
+| 目标环境含 AI 调用（AI-only 或混合） | `references/aiaction-authoring.md`（scriptType 0~4 写法、占位符红线、批量写入、动作模型行为） |
+| 写 SQL 脚本前预查运行期陷阱（CTE 分号、bit 聚合、日期空值、并发） | `references/sql-pitfalls.md` |
+| 换新环境配置（连接码、字典可用性、登录用户来源、日期空值表示） | `references/environments.md`（按环境填写档案） |
 | 看不懂 `validate` 的诊断 code、`run`/`import` 报错、`dict` 缺配置 | `references/errors.md`（诊断码 + 错误对照表） |
 | 弄不清某字段/脚本如何被执行、影响哪个返回 | `references/endpoints.md`（链路图 + 能力组契约表） |
 | 纯查询/报表模型 | `references/fields.md`、`references/placeholders.md` |

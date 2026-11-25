@@ -169,5 +169,60 @@ class TokenResolutionTest(unittest.TestCase):
             self.assertEqual(self.tlk._resolve_token(args), "")
 
 
+class TrimTableTest(unittest.TestCase):
+    """R-20261122-15：tlk call 的 --head/--columns/--count 精简输出。
+
+    验收场景取自 2026-11-22 实测：SEARCHLIST 拉模型族（52 字段×N 行）、
+    40/10 大结果集（24737 行只想要行数）、30/20 报表抽查（几列×前几行）。
+    """
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import tlk
+        self.tlk = tlk
+
+    RESP = {
+        "isSuccess": "true",
+        "data": {"Table": {
+            "schema": ["CODE", "NUM", "DESC"],
+            "data": [
+                ["A", 1, "一"],
+                ["B", 2, "二"],
+                ["C", 3, "三"],
+            ],
+        }},
+    }
+
+    def test_count_only_row_counts(self):
+        out = self.tlk._trim_table(self.RESP, count=True)
+        self.assertEqual(out["data"]["Table"], {"rowCount": 3})
+
+    def test_head_keeps_original_rowcount(self):
+        out = self.tlk._trim_table(self.RESP, head=2)
+        table = out["data"]["Table"]
+        self.assertEqual(len(table["data"]), 2)
+        self.assertEqual(table["rowCount"], 3)
+
+    def test_columns_projection_with_missing_hint(self):
+        out = self.tlk._trim_table(self.RESP, columns=["DESC", "CODE", "NOPE"])
+        table = out["data"]["Table"]
+        self.assertEqual(table["schema"], ["DESC", "CODE"])
+        self.assertEqual(table["data"][0], ["一", "A"])
+
+    def test_head_and_columns_stack(self):
+        out = self.tlk._trim_table(self.RESP, head=1, columns=["CODE"])
+        table = out["data"]["Table"]
+        self.assertEqual(table["schema"], ["CODE"])
+        self.assertEqual(table["data"], [["A"]])
+
+    def test_non_table_data_untouched(self):
+        resp = {"isSuccess": "true", "data": 1}  # 动作模型 data=1 形态
+        self.assertEqual(self.tlk._trim_table(resp, count=True), resp)
+
+    def test_max_table_rows(self):
+        self.assertEqual(self.tlk._max_table_rows(self.RESP), 3)
+        self.assertEqual(self.tlk._max_table_rows({"data": 1}), 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

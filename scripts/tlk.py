@@ -40,6 +40,9 @@ import tlk_core
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN_FILE = "tlk_group.py"
 
+# 精简输出：默认全量打印；行数超此阈值且未带选项时 stderr 提示（R-20261122-15）
+LARGE_ROW_THRESHOLD = 500
+
 
 def _print_json(obj):
     print(json.dumps(obj, ensure_ascii=False, indent=2))
@@ -51,6 +54,49 @@ def _json_arg(raw):
         return json.loads(raw)
     except json.JSONDecodeError as e:
         raise argparse.ArgumentTypeError(f"不是合法 JSON：{e}") from e
+
+
+def _iter_tables(resp):
+    """产出 (key, schema, rows)：linkDMAIAction 的 data.Table 形态
+    （schema=列名数组、data=行数组；DataSet 可能带多张表）。"""
+    data = (resp or {}).get("data")
+    if not isinstance(data, dict):
+        return
+    for key, table in data.items():
+        if isinstance(table, dict) and "schema" in table and "data" in table:
+            yield key, table.get("schema") or [], table.get("data") or []
+
+
+def _max_table_rows(resp):
+    return max((len(rows) for _, _, rows in _iter_tables(resp)), default=0)
+
+
+def _trim_table(resp, head=None, columns=None, count=False):
+    """精简输出（默认输出不变）：
+    --count   每张表只回 {"rowCount": N}
+    --columns 只保留指定列（未命中的列名 stderr 提示）
+    --head    只保留前 N 行（保留原始 rowCount 供对照）"""
+    data = resp.get("data")
+    out = dict(resp)
+    for key, schema, rows in list(_iter_tables(resp)):
+        if count:
+            out["data"] = {**(out["data"]), key: {"rowCount": len(rows)}}
+            continue
+        new_schema, new_rows = schema, rows
+        if columns:
+            missing = [c for c in columns if c not in schema]
+            if missing:
+                print(f"[TotalLINK] --columns 未命中列: {','.join(missing)}",
+                      file=sys.stderr)
+            idx = [schema.index(c) for c in columns if c in schema]
+            new_schema = [schema[i] for i in idx]
+            new_rows = [[row[i] if i < len(row) else "" for i in idx] for row in rows]
+        if head is not None:
+            new_rows = new_rows[:head]
+        out["data"] = {**(out["data"]),
+                       key: {"schema": new_schema, "data": new_rows,
+                             "rowCount": len(rows)}}
+    return out
 
 
 def _emit(obj):
@@ -104,7 +150,7 @@ def _parse_params_json(raw):
 
 
 def cmd_call(args):
-    _emit(tlk_core.call(
+    result = tlk_core.call(
         dm_code=args.dm_code,
         dm_num=args.dm_num,
         params=_parse_params_json(args.params_json),
@@ -113,7 +159,15 @@ def cmd_call(args):
         table_data=args.table_data,
         project=args.project,
         timeout=args.timeout,
-    ))
+    )
+    columns = [c.strip() for c in args.columns.split(",")] if args.columns else None
+    if args.head is not None or columns or args.count:
+        _emit(_trim_table(result, head=args.head, columns=columns, count=args.count))
+    if not (isinstance(result, dict) and "error" in result) \
+            and _max_table_rows(result) > LARGE_ROW_THRESHOLD:
+        print(f"[TotalLINK] 结果超过 {LARGE_ROW_THRESHOLD} 行，建议 --head N / "
+              "--columns A,B / --count 精简输出", file=sys.stderr)
+    _emit(result)
 
 
 def cmd_tools_search(args):
@@ -253,6 +307,12 @@ def build_parser():
                    help="rowData JSON 字典（按工具说明按需传入）")
     p.add_argument("--table-data", type=_json_arg, default=[],
                    help="tableData JSON 数组（按工具说明按需传入）")
+    p.add_argument("--head", type=int, default=None, metavar="N",
+                   help="只打印前 N 行（精简输出，与 --columns/--count 可叠加）")
+    p.add_argument("--columns", default=None, metavar="A,B",
+                   help="只打印指定列（逗号分隔列名，精简输出）")
+    p.add_argument("--count", action="store_true",
+                   help="只打印各表行数（精简输出）")
     p.add_argument("--project", help="指定项目名（不传则使用活跃项目）")
     p.add_argument("--timeout", type=int, default=tlk_core.DEFAULT_TIMEOUT,
                    help=f"请求超时秒数（默认 {tlk_core.DEFAULT_TIMEOUT}，需大于服务端降速等待时间）")

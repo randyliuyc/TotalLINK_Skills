@@ -70,7 +70,15 @@ S.CTLTYP LINKDROPVALIDCTLTYP
 | `#LINKCONN.<连接码>#` | 环境连接字符串（报表/接口用，如 `["#LINKCONN.LINK01#"]`）。TAMPER 语料 BH10X#503 |
 | `#LINKREPORTPATH#` | 服务端报表目录（`ARSetting.reportFile` 前缀，rdlx 报表）。TAMPER 语料 BH10X#503 |
 | `#MENUTITLE#` / `#PARENTNO#` / `#MENUICON#` / `#DMCODE##DMNUM#` | 菜单注册 JSON 专用（`ConnString=LINKMENUITEM` 的 500-List，见 `fb-page-families.md` §3） |
-| `@列名@` | **新行占位**（SQLUpdateScript 行编辑/新增时的新值，配 `--LINKADDNEWROWS`/`--LINKEDITMODE`；MERGE INTO 场景实证 TAMPERFB BH#10/BL#10） |
+| `@列名@` | 行数据列替换的第二形式（与 `#列名#` 等价配对，`SysDataModel.vb:6157-6158/6180`）；SQLUpdateScript 行编辑/新增时的新值占位（配 `--LINKADDNEWROWS`/`--LINKEDITMODE`；MERGE INTO 场景实证 TAMPERFB BH#10/BL#10） |
+
+**`@` / `#` 与 T-SQL 语法冲突（2026-11-25 复盘审查修正，重要）**：引擎占位符配对正则是 `\@.+?\@` 与 `\#.+?\#`（`GlobalFormula.vb:44-45`），**不校验跨度内容**，未开 Singleline 所以配对发生在同一行内；`--LINKAUTOREPLACEEMPTYCOLUMNS` 开启时未匹配跨度整体清空（`GlobalFormula.vb:708-713`）。后果与实测反例：
+
+- 同一行两个裸 `@`，中间内容被当占位符吃掉：`IF ISNULL(@LINTYP,'')='' SET @LINTYP='WOD';` → `IF ISNULL(LINTYP='WOD';`（AIAction 模型实测）。
+- 字面 `'#'` 与后续 `#…#` 配对：`LEFT('#CURPHA#',1)='#'` 导致后续 9 个列表达式全被吞。
+- `LIKE '#%#'` 中 `#%#` 被当成名为 `%` 的占位符替换成空串。
+
+生成脚本时的规避约定：T-SQL 局部变量声明/赋值**每行至多一个裸 `@`**（头部 `DECLARE @x='{0}';` 单行模式安全）；含 `#` 的 SQL 字面量改用 `CHAR(35)` 拼接；行数据列引用只用 `#列名#` / `@列名@` 完整配对形式。引擎正则收紧已立 LINK 仓库 issue [#13](https://github.com/randyliuyc/LINK/issues/13)。
 
 ### 单据编号占位符：`#LINKDOCNUM` 三形态
 

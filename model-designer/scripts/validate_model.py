@@ -127,6 +127,31 @@ BRACE_TOKEN_RE = re.compile(r"\{\{|\}\}|\{\d{1,2}\}")
 ROW_TOKEN_RE = re.compile(r"#([A-Za-z_][A-Za-z0-9_.]*)#")
 FLAG_RE = re.compile(r"--LINK[A-Z]+")
 
+# ---------------------------------------------------------------- 占位符配对（R-20261122-01 修正版）
+# 引擎按 \#.+?\# / \@.+?\@ 宽松配对（GlobalFormula.vb:44-45，未开 Singleline，按行配对）；
+# --LINKAUTOREPLACEEMPTYCOLUMNS 开启时未匹配跨度整体清空（GlobalFormula.vb:708-713）。
+# 本节按同一语义做静态预检：跨度内容含引号/空白/SQL 语法字符即会被吞或污染。
+
+# 参与占位符配对扫描的 SQL 脚本字段（引擎在这些字段上做行级替换 + 全局公式替换）
+SQL_SCRIPT_FIELDS = ("SQLScript", "SQLUpdateScript", "SQLNew", "SQLRemove", "SQLClear")
+
+PAIR_SPAN_RE = re.compile(r"#(.+?)#|@(.+?)@")
+# 跨度内出现这些字符即判定会被引擎吞掉（合法占位符内容不会包含它们）
+SPAN_ILLEGAL_RE = re.compile(r"""[\s'"(),=;%]""")
+# 跨度内有结构化标点是语法一部分的合法占位符（按前缀豁免，大小写不敏感）
+SPAN_LEGAL_PREFIXES = (
+    "LINKDATE(", "LINKDOCNUM", "LINKARRAYITEM(", "LINKJSON{", "LINKJSONVALUE:",
+    "LINKSCRIPTGET@", "LINKSCRIPTRUN@", "LINKFUNC.", "_LINKSYS_.", "SYSUSER.",
+    "LINKCONN.", "LINKIOT.", "LINKINFLUX(", "LINKACTIVITY(",
+    "LINKSIGNSTEPSETTING(", "LINKRSAENCRYPT(", "LINKENCRYPT(",
+    "LINKSETVAL(", "LINKGETVAL(", "LINKTOKEN(", "LINKUSER(",
+    "TOTALLINKSCRIPT.", "LINKRESTAPI",
+)
+# 0#列名# 防呆写法（合法惯用法，但列未传入时残留字面量）
+NUM_PREFIX_RE = re.compile(r"(?<![A-Za-z0-9_#])0#([A-Za-z_][A-Za-z0-9_.]*)#")
+# AI 写库未守卫的字符串拼接：N'#列#'
+UNGUARDED_ROW_RE = re.compile(r"N'#")
+
 
 def root_fields():
     names = ["ModelCode", "ModelNum", "ModelDesc", "KeyWords", "DataMineCode",
@@ -406,6 +431,14 @@ def _is_json_object(text):
         return False
 
 
+def _has_dmusage(root):
+    """是否注册了 AI 工具（存在 DMUsage 条目）——PH_UNGUARDED_ROW 只查 AI 调用模型。"""
+    el = root.find("DMUsage")
+    if el is None:
+        return False
+    return any(u.tag == "DMUsage" for u in el)
+
+
 def is_runtime_token(name):
     """运行时占位符（非本模型列名）：大小写不敏感匹配前缀与白名单。"""
     upper = name.upper()
@@ -428,6 +461,85 @@ def check_row_tokens(text, field, d, severity="warning"):
                       f"主模型 SQLScript 没有当前行，#{name}# 不会被替换"
                       "（行级占位符只能用在编辑/新增/删除/动作脚本）")
         return
+
+
+def check_placeholder_pairs(root, d, is_ai):
+    """占位符配对静态检查（R-20261122-01 修正版，纯文本扫描）。
+
+    引擎语义：\\#.+?\\# / \\@.+?\\@ 按行非贪婪配对（GlobalFormula.vb:44-45）；
+    --LINKAUTOREPLACEEMPTYCOLUMNS 开启时未匹配跨度整体清空（GlobalFormula.vb:708-713）。
+    语料实证（TMESPUR20#10 等）：不带该标记且 DM 非空时，一行多个裸 @ 的 T-SQL
+    变量写法**不会被吞**，可正常工作。因此严格检查只在「清理会激活」的场景报 error：
+    AI 调用模型（有 DMUsage，AIAction 链路实测会清理，TLPSR 事故）或脚本自带
+    --LINKAUTOREPLACEEMPTYCOLUMNS 标记。
+    """
+    for field in SQL_SCRIPT_FIELDS:
+        text = text_of(root, field)
+        if not text:
+            continue
+        strict = "--LINKAUTOREPLACEEMPTYCOLUMNS" in text
+        in_embedded = False  # --LINKSCRIPTGET/RUN 内嵌脚本体内，@/# 由标记语法消费
+        num_prefix_reported = False
+        unguarded_reported = 0
+        for line in text.splitlines():
+            if "--LINKSCRIPTGET" in line or "--LINKSCRIPTRUN" in line:
+                in_embedded = True
+                continue
+            if in_embedded:
+                if line.strip() == "#":
+                    in_embedded = False
+                continue
+
+            # PH_HASH_ODD：无法配对的 #（warning——语料校准：色值字面量 #E0AFA1、
+            # 标记模式下奇数 # 行均有生产存活反例，非必然事故；跨行吞内容属
+            # BROSDEV AIAction 实测，机制版本差异待 LINK #13 一并查证）
+            if strict and line.count("#") % 2 == 1:
+                tail = line[line.rfind("#") + 1:].strip()
+                d.warning("PH_HASH_ODD", field,
+                          f"本行有奇数个 #，存在无法配对的残留：引擎按 #…# 宽松配对，"
+                          f"残留 # 可能与后续占位符错配吞掉内容；含 # 的 SQL 字面量建议改用 "
+                          f"CHAR(35) 拼接；本行残留片段 {tail[:40]!r}")
+
+            # PH_AT_ILLEGAL_SPAN：#…# / @…@ 跨度内容非法（error，仅严格模式）
+            if strict:
+                for match in PAIR_SPAN_RE.finditer(line):
+                    content = match.group(1) if match.group(1) is not None else match.group(2)
+                    if not content:
+                        continue
+                    upper = content.upper()
+                    if upper.startswith(SPAN_LEGAL_PREFIXES):
+                        continue
+                    if SPAN_ILLEGAL_RE.search(content):
+                        delim = "@" if match.group(2) is not None else "#"
+                        d.error("PH_AT_ILLEGAL_SPAN", field,
+                                f"{delim}…{delim} 跨度 {content[:40]!r} 内含引号/空白/SQL 语法字符："
+                                f"本模型经占位符清理层，引擎按 {delim}…{delim} 宽松配对会把它当"
+                                "占位符吞掉（T-SQL 局部变量请每行至多一个裸 @，或改用 CHAR(35) 拼接）；"
+                                "若确属合法占位符请在 SPAN_LEGAL_PREFIXES 登记")
+
+            # PH_NUM_PREFIX：0#列名#（info：合法惯用法、语料 81 处在用；
+            # 但列未传入时残留字面量报「非布尔类型表达式」——语料校准降级 2026-11-25）
+            if not num_prefix_reported:
+                for match in NUM_PREFIX_RE.finditer(line):
+                    col = match.group(1)
+                    d.info("PH_NUM_PREFIX", field,
+                           f"0#{col}# 是数字列防呆惯用法（列必有值时合法），"
+                           f"但 {col} 未传入时会残留字面量 0#{col}#，"
+                           "报「非布尔类型表达式」；确认列必然在行数据中，"
+                           f"或改用 CASE WHEN ISNUMERIC('#{col}#')=1 THEN CAST('#{col}#' AS DECIMAL) ELSE 0 END")
+                    num_prefix_reported = True
+                    break
+
+            # PH_UNGUARDED_ROW：AI 模型里未守卫的 N'#列#'（warning）
+            if is_ai and unguarded_reported < 3 and UNGUARDED_ROW_RE.search(line):
+                up = line.upper()
+                if "CHAR(35)" not in up and "ISNULL" not in up:
+                    d.warning("PH_UNGUARDED_ROW", field,
+                              "N'#列#' 在列未传入时残留字面量，AI 写库会把字符串 #列# 写进库；"
+                              "同行加 CHAR(35) 判据守卫，例："
+                              "CASE WHEN N'#CLIENT#'='' OR N'#CLIENT#' LIKE "
+                              "CHAR(35)+'%'+CHAR(35) THEN ... ")
+                    unguarded_reported += 1
 
 
 # ---------------------------------------------------------------- 分隔符与标记
@@ -609,9 +721,17 @@ def check_usage(root, d):
                     d.error("BAD_INT", f"DMUsage/{tag.tag}",
                             f"{tag.tag} 必须是整数，实际 {(tag.text or '').strip()!r}")
         script = field_text(usage, "SCRIPT")
-        if script and script not in ("0", "3", "4"):
-            d.warning("USAGE_SCRIPT", "DMUsage",
-                      f"SCRIPT={script} 不在样例取值 0/3/4 内，确认脚本类型编号")
+        if script:
+            # 合法域 = eModelScriptType（LinkDefine.cs:427-436：BaseScript=0/CreateScript=1/
+            # UpdateScript=2/DeleteScript=3/TreateScript=4），AI 执行允许 0~4（2026-11-25 审查定）。
+            sc = int(script)  # USAGE_INT 已保证为整数
+            if not 0 <= sc <= 4:
+                d.error("USAGE_SCRIPT", "DMUsage",
+                        f"SCRIPT={sc} 超出 eModelScriptType 合法域 0~4，运行时无法解析")
+            elif sc in (1, 2):
+                d.info("USAGE_SCRIPT", "DMUsage",
+                       f"SCRIPT={sc}（新增/编辑）语料未见此取值，平台定义见 "
+                       "eModelScriptType 0~4，本环境如此使用可忽略")
         if not field_text(usage, "DMUSAGE"):
             d.info("USAGE_EMPTY", "DMUsage", "DMUSAGE 为空，该条使用说明不生效")
         dm_code = field_text(usage, "DMCODE")
@@ -825,15 +945,33 @@ def _iter_inserts(sql):
 
 
 def check_sql_lint(root, d):
-    """脚本轻量 lint（best-effort，warning 级，复杂形态保守跳过）：
-    ① INSERT INTO .. (列) VALUES (..) 列/值数目比对（括号平衡扫描，逐 INSERT 语句）；
-    ② CubeSetting 列级 COLNAME 与 SQLScript 输出别名对齐（仅对纯投影 SQL 检查，
+    """脚本轻量 lint（best-effort，复杂形态保守跳过）：
+    ① SQL_CTE_LEADING（error）：独立成行的 WITH 前一语句不以 ; 结尾（R-20261122-12）；
+    ② INSERT INTO .. (列) VALUES (..) 列/值数目比对（括号平衡扫描，逐 INSERT 语句）；
+    ③ CubeSetting 列级 COLNAME 与 SQLScript 输出别名对齐（仅对纯投影 SQL 检查，
        含 CASE/子查询等复杂形态整体跳过，避免误报）。"""
     for tag in ("SQLScript", "SQLUpdateScript", "SQLNew", "SQLClear"):
         sql = text_of(root, tag)
         if not sql:
             continue
         masked = _mask_sql(sql)
+
+        # SQL_CTE_LEADING：注释/字符串已置空，独立成行的 WITH 才会被看到
+        offset = 0
+        for line in masked.splitlines(True):
+            if re.match(r"\s*WITH\b", line, re.I):
+                prev = masked[:offset].rstrip()
+                # 批内首条 / 跟在 BEGIN/END/ELSE 后的 WITH 合法（语料实证）；
+                # 仅跟在数据语句（SELECT/INSERT/UPDATE/DELETE/MERGE）后且缺 ; 时报
+                if prev and prev[-1] != ";" \
+                        and not re.search(r"\b(BEGIN|END|ELSE)\s*$", prev, re.I):
+                    d.error("SQL_CTE_LEADING", tag,
+                            "WITH 的前一语句（SELECT/INSERT/UPDATE/DELETE/MERGE 类）"
+                            "不以 ; 结尾：T-SQL 报「关键字 'with' 附近有语法错误」；"
+                            "写成 ;WITH 或给前一语句补分号")
+                    break
+            offset += len(line)
+
         for cols_txt, vals_txt, m in _iter_inserts(masked):
             cols = _split_top_level(cols_txt)
             groups = _split_top_level(vals_txt)
@@ -921,6 +1059,7 @@ def validate_tree(root, expect_code=None, expect_num=None, columns=None, env=Non
     slots = param_slots(root)
     last = check_params(root, slots, d)
     check_placeholders(root, slots, last, is_main, d)
+    check_placeholder_pairs(root, d, _has_dmusage(root))
     check_separators(root, d)
     check_flags(root, d)
     check_sql_lint(root, d)

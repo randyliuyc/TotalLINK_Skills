@@ -1,11 +1,10 @@
 ---
 name: reimbursement-audit
-slug: totallink-reimbursement
 description:
   TotalLINK 报销单全流程审计 Skill。自动完成：查询报销单 → 下载附件识别发票 → 生成审计报告（Markdown）→ 生成 PDF → 发送邮件。
 metadata:
   dependencies:
-    - totallink-base
+    - totallink
     - email-sender
     - pdf-generator
   workbuddy:
@@ -34,8 +33,8 @@ metadata:
 
 ## 前置条件
 
-- **TotalLINK 项目选择**：参照 `totallink-base` skill 完成项目选择和认证配置
-- **API 调用**：通过 `totallink-base` skill 的 `scripts/tlk.py call` 调用
+- **TotalLINK 项目选择**：参照 `totallink` skill 完成项目选择和认证配置
+- **API 调用**：通过 `totallink` skill 的 `scripts/tlk.py call` 调用
 - 邮件 SMTP 配置：参照 `email-sender` skill。首次使用向用户索取发件人邮箱与 SMTP 授权码，保存到 `~/.totallink/smtp.json`（权限 600）；**收件人每次执行时向用户确认**
 - PDF 生成工具链：由 `pdf-generator` skill 承担，渲染统一走 Chrome headless（本机 WeasyPrint 缺 gobject 不可用，已废弃）
 - Python 环境：需准备装有 `pdfplumber`、`requests` 的 Python，路径导出为 `TOTALLINK_PYTHON`
@@ -323,7 +322,7 @@ with pdfplumber.open('path.pdf') as pdf:
 
 ```bash
 cd /path/to/outputs/exp_audit_<yyyymm>
-# <SKILL_DIR> = TotalLINK skill 安装目录，如 ~/.workbuddy/skills/TotalLINK
+# <SKILL_DIR> = totallink skill 安装目录，如 ~/.workbuddy/skills/totallink
 
 # 1. 按 pdf-generator skill 的排版规范生成自包含 HTML（见其工作流第 4 步，
 #    排版依据该 skill 的 references/print-css.md 与 references/visual-design.md）
@@ -417,6 +416,6 @@ print(f"邮件已发送至 {to_addr}")
 - [dedup_check.py](scripts/dedup_check.py) — 跨单/跨月发票查重（输入 invoices_index.json，输出重复分组 JSON，退出码 2=有重复）
 
 ### 依赖的其他 skill
-- `totallink-base` — 认证管理、API 格式
+- `totallink` — 认证管理、API 格式
 - `email-sender` — SMTP 发送规范
 - `pdf-generator` — Markdown → HTML → PDF 自动流程（Chrome headless）

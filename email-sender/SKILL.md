@@ -1,6 +1,5 @@
 ---
 name: email-sender
-slug: totallink-email
 description:
   TotalLINK 邮件发送公共 Skill，提供通过 SMTP 发送邮件的通用能力。
   被报销审核等场景化 Skill 引用，可复用于任何需要发送邮件的场景。

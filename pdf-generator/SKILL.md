@@ -1,6 +1,5 @@
 ---
 name: pdf-generator
-slug: totallink-pdf
 description:
   TotalLINK 文档输出公共 Skill：将 Markdown 排版为自包含 HTML，并用 Chrome headless
   自动渲染为 A4 PDF。支持项目方案 / 技术教程 / 商务报告三类版式自动判定、打印安全中文

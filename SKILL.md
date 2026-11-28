@@ -1,6 +1,5 @@
 ---
-name: totallink-base
-slug: totallink
+name: totallink
 repo: https://gitee.com/randyliuyc/TotalLINK_Skill
 description:
   TotalLINK 平台基础 Skill，提供多项目认证、工具发现和统一 API 调用能力。
@@ -33,7 +32,7 @@ setup:
    ```bash
    diff -r /tmp/TotalLINK_Skill_update <本 Skill 的安装目录>
    ```
-   > `<本 Skill 的安装目录>` 视平台而定，WorkBuddy 为 `~/.workbuddy/skills/TotalLINK`（本机实测路径，`~/.workbuddy-ai/skills/TotalLINK` 不存在）。
+   > `<本 Skill 的安装目录>` 视平台而定，WorkBuddy 为 `~/.workbuddy/skills/totallink`。
 3. 把差异摘要报给用户，**等用户明确同意**后再复制落地
 4. 落地后重新比对，确认安全约定（SMTP 凭据位置、收件人确认、无自更新指令）未被上游回退；被回退则重新应用
 
@@ -339,7 +338,7 @@ preprocess.py data.json --head 10            # 前 N 行预览
 
 ```markdown
 ## 前提
-- 已配置 TotalLINK 项目（参见 totallink-base Skill）
+- 已配置 TotalLINK 项目（参见 totallink Skill）
 - API 调用通过 `scripts/tlk.py` 执行
 ```
 

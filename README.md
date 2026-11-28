@@ -7,22 +7,22 @@
 ## 安装
 
 ```bash
-git clone https://gitee.com/randyliuyc/TotalLINK_Skill.git <目标目录>
+git clone https://gitee.com/randyliuyc/TotalLINK_Skill.git totallink
 ```
 
 | 平台 | 安装路径 | 加载文件 |
 |------|---------|---------|
-| WorkBuddy | `~/.workbuddy/skills/TotalLINK/` | 根 `SKILL.md` |
-| 其他 Agent | 任意目录 | 根 `SKILL.md` |
+| WorkBuddy | `~/.workbuddy/skills/totallink/` | 根 `SKILL.md` |
+| 其他 Agent | 目录名须为 `totallink` | 根 `SKILL.md` |
 
-> **整仓安装**：仓库根目录即 base skill（`totallink-base`），场景 skill 放在同级子目录。目录名 `TotalLINK` 是安装目录名，不要求与 skill `name` 一致；各子目录名与各自的 `name` 一致。
+> **整仓安装**：仓库根目录即 base skill（`totallink`），场景 skill 放在同级子目录。安装目录名须与 skill `name` 一致（`totallink`）；各子目录名与各自的 `name` 一致。
 > 跨 skill 的引用按 skill 名描述（如「见 `model-designer` skill 的 `references/endpoints.md`」），可执行脚本路径按仓库布局给出（如 `<SKILL_DIR>/pdf-generator/scripts/render_pdf.sh`）。
 
 ## 技能列表
 
 | Skill | 目录 | 用途 | 适用范围 |
 |-------|------|------|---------|
-| totallink-base | 根目录 | 认证、工具发现、API 调用、数据预处理 | 通用 |
+| totallink | 根目录 | 认证、工具发现、API 调用、数据预处理 | 通用 |
 | ai-init | `ai-init/` | AI 环境初始化：新环境导入 LINKAIINIT 模型组并执行 SYSINFOMATION230X/501（建 LINKAIAVT/LINKAIBAL 表 + 汇总行基线） | 通用 |
 | model-designer | `model-designer/` | 数据模型设计：需求问卷与任务书门禁 → 生成 XML → 静态诊断 → 导入 → 设计态运行 → 两层验收（`tlk model` 命令组，含 `dict` 表字典） | 通用（角色须 SystemAdmin/SystemExpert） |
 | model-interview | `model-interview/` | 需求访谈纪律（grilling）：一次一题、附推荐、事实自查决策归用户、共识前不动手 | 通用 |
@@ -35,11 +35,11 @@ git clone https://gitee.com/randyliuyc/TotalLINK_Skill.git <目标目录>
 
 ## 技能关系
 
-所有 skill 建立在 **totallink-base** 之上（环境配置、令牌、统一调用入口 `scripts/tlk.py`），按用途分四层：
+所有 skill 建立在 **totallink** 之上（环境配置、令牌、统一调用入口 `scripts/tlk.py`），按用途分四层：
 
 ```text
                         ┌────────────────────────────────────────────┐
-                        │  totallink-base（根目录）：env / auth / call / tools │
+                        │  totallink（根目录）：env / auth / call / tools │
                         └──────────────────┬─────────────────────────┘
         ┌──────────────┬───────────────┬──┴──────────┬──────────────┐
      环境准备        模型开发         场景应用       外部集成        通用工具
@@ -59,7 +59,7 @@ git clone https://gitee.com/randyliuyc/TotalLINK_Skill.git <目标目录>
 
 | 我想…… | 用 |
 |--------|-----|
-| 第一次在新环境用 AI / 额度激活 | `ai-init`（先配好 totallink-base 令牌） |
+| 第一次在新环境用 AI / 额度激活 | `ai-init`（先配好 totallink 令牌） |
 | 把业务需求设计成数据模型、生成/导入模型 XML | `model-designer` |
 | 设计 FB 网页表单的骨架 JSON | `model-designer` + `formbuilder-json-generator` |
 | 给 TotalLINK App 写 H5 模板 / 前端脚本 | `model-designer` + `totallink-app-help` |
@@ -70,8 +70,8 @@ git clone https://gitee.com/randyliuyc/TotalLINK_Skill.git <目标目录>
 ## 目录结构
 
 ```
-TotalLINK/                        # 仓库根 = totallink-base（安装目录名）
-├── SKILL.md                      # totallink-base
+totallink/                        # 仓库根 = totallink（安装目录名）
+├── SKILL.md                      # totallink
 ├── README.md
 ├── scripts/                      # base 自带的 Python 脚本
 │   ├── tlk.py                    #   CLI 单入口（env / auth / call / tools + 插件发现）
@@ -123,7 +123,7 @@ TotalLINK/                        # 仓库根 = totallink-base（安装目录名
 
 ## 使用
 
-以下命令属于 totallink-base（`totallink-api` 是纯文档 skill，无需配置、无命令，按其 `SKILL.md` 引导阅读 `references/` 即可）：
+以下命令属于 totallink（`totallink-api` 是纯文档 skill，无需配置、无命令，按其 `SKILL.md` 引导阅读 `references/` 即可）：
 
 ```bash
 # 查询项目列表

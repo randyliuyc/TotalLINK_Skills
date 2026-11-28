@@ -7,11 +7,11 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 把业务需求设计成 TotalLINK 数据模型（模型族 = 主模型 + 附加模型），产出模型 XML（`SysDataModelXML` 格式），导入并完成两层验收后交付。
 
-本目录的 `tlk_group.py` 把 `model` 命令组注册进 base 入口，所以命令统一是 `tlk model ...`——入口、环境与令牌都由 totallink-base 提供。
+本目录的 `tlk_group.py` 把 `model` 命令组注册进 base 入口，所以命令统一是 `tlk model ...`——入口、环境与令牌都由 totallink 提供。
 
 ## 前提
 
-- **已完成 totallink-base 环境配置**：`env list` 能列出项目、`auth verify` 通过。
+- **已完成 totallink 环境配置**：`env list` 能列出项目、`auth verify` 通过。
 - 令牌所属角色的 `RoleType` 须为 `SystemAdmin` 或 `SystemExpert`。模型三端点有角色闸门，普通用户自助签发的 `tlk_` 调不通——遇到「没有操作权限」直接告知用户找管理员，不要换项目重试。
 
 ## 命令

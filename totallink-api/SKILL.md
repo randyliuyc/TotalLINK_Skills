@@ -1,6 +1,6 @@
 ---
 name: totallink-api
-description: TotalLINK 服务端 HTTP 接口契约权威文档——第三方系统对接 TotalLINK 时使用的 8 个端点（用户登录、数据查询、行提交、网格提交、上下文动作、数据提交、文件上传）。当用户要求开发「第三方系统对接 TotalLINK」「调用 TotalLINK API」「集成 TotalLINK 服务端」的代码时使用。定位是接口契约参照（开发参考资料），不是 Agent 运行时直调通道（那是 totallink-base 的 tlk.py / linkDMAIAction）。
+description: TotalLINK 服务端 HTTP 接口契约权威文档——第三方系统对接 TotalLINK 时使用的 8 个端点（用户登录、数据查询、行提交、网格提交、上下文动作、数据提交、文件上传）。当用户要求开发「第三方系统对接 TotalLINK」「调用 TotalLINK API」「集成 TotalLINK 服务端」的代码时使用。定位是接口契约参照（开发参考资料），不是 Agent 运行时直调通道（那是 totallink 的 tlk.py / linkDMAIAction）。
 ---
 
 # TotalLINK HTTP 对接契约（totallink-api）
@@ -55,7 +55,7 @@ description: TotalLINK 服务端 HTTP 接口契约权威文档——第三方系
 ## 与其他 Skill 的分工
 
 - **model-designer**：建模侧——把业务需求设计成数据模型（SYSSEARCH）并落库。本 skill：对接侧——外部系统用 HTTP 消费**已建好**的模型能力。两者不重叠：接口调用的 dmCode/dmNum 是模型编号，建模本身去 model-designer。
-- **totallink-base（仓库根 SKILL.md）**：AI 通道——`tlk_` 令牌 + `linkDMAIAction` 端点 + `tlk.py`。与本 skill 是**两套独立通道**（不同端点、不同凭证体系）；本 skill 文档不适用 tlk.py 调用。
+- **totallink（仓库根 SKILL.md）**：AI 通道——`tlk_` 令牌 + `linkDMAIAction` 端点 + `tlk.py`。与本 skill 是**两套独立通道**（不同端点、不同凭证体系）；本 skill 文档不适用 tlk.py 调用。
 - **totallink-app-help / formbuilder-json-generator**：FB/APP 壳前端如何消费端点（按钮 action.api 0~8 / 1~7 与本 skill 的 HTTP 端点不是一回事，编号错位，勿混用）。
 
 ## 明确不在本文档范围

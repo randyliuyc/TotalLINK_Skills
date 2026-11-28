@@ -394,9 +394,9 @@ python3 scripts/tlk.py call SYSINFOMATION 300 --script-type 2 --params-json '["M
 要点：
 
 - **MODJSON 即本 skill 生成的表单 json 对象**，序列化为字符串后放入 `--row-data`（注意 shell 内引号转义，建议把 JSON 写临时文件后用 `jq -Rs` 或 `python3 -c 'json.dumps'` 压缩成一行再拼进参数）
-- 本 skill 只负责生成 JSON；落库调用走 totallink-base 的 `tlk.py call`（认证、错误处理见 totallink-base SKILL.md）
+- 本 skill 只负责生成 JSON；落库调用走 totallink 的 `tlk.py call`（认证、错误处理见 totallink SKILL.md）
 
-> ⚠️ **该功能组按环境开放（服务端功能授权）**。更换环境后用 `python3 scripts/tlk.py tools search "模板"` 复核：找不到这组工具说明该环境未开放模板写入——**提示用户联系管理员在服务端开放**，不要换项目规避、不要自行绕路（与 totallink-base「未找到功能工具的处理」一致）。
+> ⚠️ **该功能组按环境开放（服务端功能授权）**。更换环境后用 `python3 scripts/tlk.py tools search "模板"` 复核：找不到这组工具说明该环境未开放模板写入——**提示用户联系管理员在服务端开放**，不要换项目规避、不要自行绕路（与 totallink「未找到功能工具的处理」一致）。
 
 ## 与 model-designer 的分工
 

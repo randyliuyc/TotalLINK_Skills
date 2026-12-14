@@ -102,6 +102,7 @@ FLAG_FIELD = {
     "--LINKCELLVALID": "SQLUpdateScript",     # 编辑时单元格合法性校验
     "--LINKROWVALID": "SQLUpdateScript",
     "--LINKCOPYLINE": "SQLNew",               # 添加记录时复制上一行
+    "--LINKEXECOUTPUT": "SQLClear",           # EXEC 存储过程 OUTPUT 后 SELECT 回传结果集
     "--LINKNOSUBFILTER": "SQLScript",
     "--LINKTOPBANDHEADERONLY": "SQLScript",
     "--LINKSHOWACTION": "SQLScript",

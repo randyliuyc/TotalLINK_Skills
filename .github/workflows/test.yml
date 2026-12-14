@@ -7,12 +7,18 @@ on:
 
 jobs:
   unittest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # README 声明的最低版本 + 当前的稳定版本
-        python-version: ["3.9", "3.12"]
+        # README 声明的最低版本 + 当前的稳定版本。
+        # ubuntu-latest 升到 26.04 后 setup-python 不再提供 3.9（既有环境问题，
+        # 非代码引入），3.9 固定到 ubuntu-22.04 以保留最低版本覆盖面。
+        include:
+          - python-version: "3.9"
+            os: ubuntu-22.04
+          - python-version: "3.12"
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 

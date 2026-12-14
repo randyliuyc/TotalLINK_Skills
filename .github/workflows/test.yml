@@ -28,7 +28,7 @@ jobs:
 
       # 零第三方依赖：只做语法检查 + 标准库 unittest
       - name: Compile all scripts
-        run: python -m compileall -q scripts model-designer pdf-generator reimbursement-audit tests
+        run: python -m compileall -q scripts model-designer reimbursement-audit tests
 
       - name: Run regression tests
         run: python -m unittest discover -s tests -v

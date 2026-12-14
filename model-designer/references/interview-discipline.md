@@ -1,9 +1,6 @@
----
-name: model-interview
-description: 围绕需求、计划或设计决策对用户进行持续追问式访谈（grilling）。一次只问一个问题、每个问题附推荐答案、事实自己查决策交给用户、共识达成前不动手。适用于用户说「打磨/盘问/grill 这个需求或方案」，或任何需要在动手前澄清目标的场景——model-designer 的需求问卷（discovery）即按本纪律执行。
----
+# 需求访谈纪律（grilling）
 
-# 需求访谈纪律（model-interview / grilling）
+> 本纪律是 discovery 问卷的执行方式，问卷内容以 `discovery.md` 为准。
 
 围绕当前主题的每个方面持续访谈用户，直到双方达成共同理解。
 
@@ -24,7 +21,7 @@ description: 围绕需求、计划或设计决策对用户进行持续追问式�
 
 ## 与 model-designer 的衔接
 
-模型设计需求的访谈按 `model-designer` skill 的 `references/discovery.md` 执行：阶段 0 判定能力组 → L1 数据面 → L2 交互面 → L3 验收面，产出「模型任务书」并经用户确认后才生成 XML（任务书门禁）。本纪律是那套问卷的**执行方式**，问卷内容以 discovery.md 为准。
+模型设计需求的访谈按本 skill 的 `discovery.md` 执行：阶段 0 判定能力组 → L1 数据面 → L2 交互面 → L3 验收面，产出「模型任务书」并经用户确认后才生成 XML（任务书门禁）。本纪律是那套问卷的**执行方式**，问卷内容以 discovery.md 为准。
 
 ## 收敛标志
 

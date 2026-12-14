@@ -1,6 +1,6 @@
 # 占位符体系
 
-> 权威来源：21 个真实样例（首要）+ `BaseLib/Modules/GlobalFormula.vb`。样例证据优先于代码推断。
+> 权威来源：精选样例（见 `samples-index.md`，首要）+ `BaseLib/Modules/GlobalFormula.vb`。样例证据优先于代码推断。
 
 ## 三套替换体系（必须分清）
 
@@ -114,7 +114,7 @@ N'#LINKDOCNUM({0},PRQ)#' AS [DOCNUM]（TMESPUR01#10）
 
 ## 2026-11-05 运行器会话补充（TotalLINKDEV.html 差异校验）
 
-> 来源：`LINK/LINK/Note/TotalLINKDEV.html`（133 项）与 skill 已有知识、640 语料三方比对后，按组拍板校验/直收。除标注【未核对】外均经源码核实。HTML 手册勘误（详见 `link-flags.md` 勘误节）：`#LINKRSAENCRYPT` 实为**双参** `(明文,公钥)`、`--LINKSERVERTASK` 实为 `--LINKSERVERTASK.任务ID`、`--LINKIDACTION` 非控制标记。
+> 来源：`LINK/LINK/Note/TotalLINKDEV.html`（133 项）与 skill 已有知识、673 语料三方比对后，按组拍板校验/直收。除标注【未核对】外均经源码核实。HTML 手册勘误（详见 `link-flags.md` 勘误节）：`#LINKRSAENCRYPT` 实为**双参** `(明文,公钥)`、`--LINKSERVERTASK` 实为 `--LINKSERVERTASK.任务ID`、`--LINKIDACTION` 非控制标记。
 
 ### 会话/用户上下文（A 组）
 

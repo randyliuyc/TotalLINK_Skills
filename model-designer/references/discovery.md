@@ -43,13 +43,11 @@ AI-only 模型在能力组 ①~⑦ 里几乎无命中（界面形态、H5 克隆
 | # | 问题 | 推荐 | 映射 | 消费端点 |
 |---|---|---|---|---|
 | L1-0 | **存量模型族核查**（2026-11-25 定，排在 `model dict` 之前） | 每个环境都有 `SEARCHLIST/10`（params：`["模型代码,可空,模糊搜索","搜索内容,可空,按内容模糊搜索","模型顺序号,可空"]`），即使未开放「数据模型-所有」类清单模型也可用——**按模型代码前缀拉全量存量模型族再判缺口**，返回含 `LINKROWID` 与各脚本列可直接当 export 前的筛选依据。`tools search` 关键字覆盖不到辅助模型，不作为族发现的充分依据 | — | — |
-| L1-1 | 涉及哪些表？**各表在哪个连接（ConnString）上？** | — | — | **先跑 `tlk model dict` 把列清单拉进任务书，后续选列只准从清单选**（首次查询前先按 SKILL.md 硬规则 10 问用户要 dmCode/dmNum/conn/db 并 `--save` 落配置）；连接归属写进任务书 §1（环境常多库并存，跨连接不可 JOIN，见 `environments.md`） |
-|---|---|---|---|---|
-| L1-1 | 涉及哪些表？**各表在哪个连接（ConnString）上？** | — | — | **先跑 `tlk model dict` 把列清单拉进任务书，后续选列只准从清单选**（首次查询前先按 SKILL.md 硬规则 10 问用户要 dmCode/dmNum/conn/db 并 `--save` 落配置）；连接归属写进任务书 §1（环境常多库并存，跨连接不可 JOIN，见 `environments.md`） |
+| L1-1 | 涉及哪些表？**各表在哪个连接（ConnString）上？** | — | — | **先跑 `tlk model dict` 把列清单拉进任务书，后续选列只准从清单选**（首次查询前按 SKILL.md 硬规则 10 落配置）；连接归属写进任务书 §1（环境常多库并存，跨连接不可 JOIN，见 `environments.md`） |
 | L1-2 | 列表/表单展示哪些列？标题怎么来？ | 只展示业务需要的列；SQL 用表列名不写中文别名（早期样例风格，validate 报 `SQL_ALIAS_LEGACY` info），标题走 `CubeSetting` 多语言 CAPTION（运行器）/ H5 模板内联 label（APP） | `SEARCHSELECT` 输出列 + `CubeSetting`（COLNAME=结果集列名，列标题×语言） | ①② |
 | L1-3 | 有哪些查询参数？各是什么类型、必填吗？ | 常用筛选 1~4 个；必填 `ParaDefVal` 写 `?` | `ParaLabel/ParaType/ParaSearchCode/ParaDefVal 01~10`、`UseParameter` | ①⑥ |
 | L1-4 | 参数区在 APP/FB 上长什么样？（对照样例索引选形态） | 克隆最接近样例的 `H5PARA` 骨架 | `H5PARA` | ⑥ |
-| L1-5 | 连接代码？（默认 LINKDB，按环境确认） | 问用户确认 | `ConnString` | 全部 |
+| L1-5 | 连接代码？（默认 `LINK01`，按环境确认） | 问用户确认 | `ConnString` | 全部 |
 
 完成判据：任务书的「列清单」（来自字典，含 name/type/desc/pk）与「参数表」两节填毕。
 

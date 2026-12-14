@@ -1,6 +1,6 @@
 # 脚本注释标记（--LINKxxx）与结果标记
 
-> 权威来源：`BaseLib/DataModel/SysDataModel.vb`（解析处）+ 21 个真实样例。样例证据 + 源码行号双重锚定。
+> 权威来源：`BaseLib/DataModel/SysDataModel.vb`（解析处）+ 精选样例（见 `samples-index.md`）。样例证据 + 源码行号双重锚定。
 
 ## 样例实证的标记（优先使用）
 

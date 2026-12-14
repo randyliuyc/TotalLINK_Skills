@@ -1,6 +1,6 @@
 # 模型 XML 字段全集（SysDataModelXML）
 
-> 权威来源：`BaseLib/DataModel/SysDataModelXML.vb`（XmlSerializer 序列化）+ 精选样例（`samples/` 43 个，盘点 2026-10-29 / 2026-11-04）+ 全量语料（`samples-corpus/` 640 个）。
+> 权威来源：`BaseLib/DataModel/SysDataModelXML.vb`（XmlSerializer 序列化）+ 精选样例（`samples/` 43 个，盘点 2026-10-29 / 2026-11-04）+ 全量语料（`samples-corpus/` 673 个）。
 > 标注【无样例证据】的条目：样例中恒空，语义按代码线索推断——保持留空，不要臆造。
 
 ## 序列化习惯（生成 XML 必须遵守）

@@ -73,7 +73,8 @@ USAGE_INT = {"DMNUM", "SCRIPT"}
 TOKEN_PREFIXES = ("LINKSCRIPTGET", "LINKSCRIPTRUN", "LINKRES", "LINKID_",
                   "SYSUSER", "LC.", "LINKDROP", "LINKLIST", "LINKTEXT", "LOAD",
                   "LINKFUNC", "LINKROWID", "LINK_")
-TOKEN_EXACT = {"LINKROWID", "LOGIN_USER", "LOGIN_ID", "LINK_TODAY", "TAG"}
+TOKEN_EXACT = {"LINKROWID", "LOGIN_USER", "LOGIN_NAME", "LOGIN_LAN",
+               "LOGIN_ID", "LINK_TODAY", "TAG"}
 # 行级占位符大小写不敏感（脚本里既有 #LINKROWID# 也有 #LOGIN_USER#）
 TOKEN_PREFIXES_UPPER = tuple(p.upper() for p in TOKEN_PREFIXES)
 
@@ -94,15 +95,46 @@ FLAG_FIELD = {
     "--LINKREFRESH": None,   # 语料实证：SQLClear（#21 提交）与 SQLUpdateScript（#10 编辑保存）均出现
     "--LINKSCRIPTGET": None,
     "--LINKSCRIPTRUN": None,
+    "--LINKMYROWDATA": "SQLScript",           # 主列表行数据脚本（MyRowData 链路）
+    "--LINKAUTHORIZE": None,                  # 跨环境
+    "--LINKNOEXPORT": None,                   # 跨环境
+    "--LINKSHOWPROCESS": None,                # 仅运行器
+    "--LINKCELLVALID": "SQLUpdateScript",     # 编辑时单元格合法性校验
+    "--LINKROWVALID": "SQLUpdateScript",
+    "--LINKCOPYLINE": "SQLNew",               # 添加记录时复制上一行
+    "--LINKEXECOUTPUT": "SQLClear",           # EXEC 存储过程 OUTPUT 后 SELECT 回传结果集
+    "--LINKNOSUBFILTER": "SQLScript",
+    "--LINKTOPBANDHEADERONLY": "SQLScript",
+    "--LINKSHOWACTION": "SQLScript",
+    "--LINKSERVERTASK": "SQLScript",
+    # 语料实证写在 SQLClear（KEEWAYZUPSCH1010X.JHZX10X#21 MRP 整段逻辑在 SQLClear）；
+    # 超时是执行层参数，任何 SQL 脚本字段都可能携带 → 不检查字段，避免假阳性
+    "--LINKTIMEOUT": None,
+    "--LINKCONN": "SQLScript",
+    "--LINKAUTOCLOSE": "SQLScript",
+    # 前端/运行器消费或源码未定字段：不检查字段归属，宁可放弃 WRONG_FIELD
+    "--LINKBATCHEDIT": None,
+    "--LINKINPUTBOX": None,
+    "--LINKJSONDATASUBMIT": None,
+    "--LINKMULTIROWS": None,
+    "--LINKUPLOAD_FILETYPE": None,
+    "--LINKUPLOAD_PATHASSIGN": None,
+    "--LINKUPLOAD_KEEPFILENAME": None,
+    "--LINKROWDOUBLECLICK": None,
+    "--LINKROWENTERACTION": None,
+    "--LINKACTIONPUSH": None,
+    "--LINKKEEPORIGINAL": None,
+    "--DISABLEAUTOSAVE": None,
+    "--DISABLEINPUTIMEMODE": None,
 }
 # 源码有解析、样例未实证：格式必须先去读源码确认
 FLAG_UNEVIDENCED = {
-    "--LINKAUTHORIZE", "--LINKADDNEWROWTOP",
+    "--LINKADDNEWROWTOP",
     "--LINKGANTTVIEW", "--LINKCALENDARVIEW", "--LINKLOGICALDAY",
-    "--LINKPIVOTGRID", "--LINKNOEXPORT", "--LINKWAITTASKDONE",
-    "--LINKCALLFUNCTION", "--LINKSHOWPROCESS", "--LINKSHOWEXCEPTION",
+    "--LINKPIVOTGRID", "--LINKWAITTASKDONE",
+    "--LINKCALLFUNCTION", "--LINKSHOWEXCEPTION",
     "--LINKUPDATESCRIPT", "--LINKDATATRANSPOSITION",
-    "--LINKBACKFUNC", "--LINKWINDOWMODE", "--LINKMYROWDATA",
+    "--LINKBACKFUNC", "--LINKWINDOWMODE",
 }
 
 # ModelSetting 运行时真实读取的键（大小写敏感，拼错即静默失效）
@@ -125,7 +157,7 @@ SETTING_DEAD_KEYS = {
 PARAM_INDEX_RE = re.compile(r"\{(\d{1,2})\}")
 BRACE_TOKEN_RE = re.compile(r"\{\{|\}\}|\{\d{1,2}\}")
 ROW_TOKEN_RE = re.compile(r"#([A-Za-z_][A-Za-z0-9_.]*)#")
-FLAG_RE = re.compile(r"--LINK[A-Z]+")
+FLAG_RE = re.compile(r"--(?:LINK[A-Z_]+|DISABLE[A-Z]+)")
 
 # ---------------------------------------------------------------- 占位符配对（R-20261122-01 修正版）
 # 引擎按 \#.+?\# / \@.+?\@ 宽松配对（GlobalFormula.vb:44-45，未开 Singleline，按行配对）；
@@ -564,7 +596,7 @@ def check_separators(root, d):
 def check_flags(root, d):
     for field in SCRIPT_FIELDS:
         text = text_of(root, field)
-        if not text or "--LINK" not in text:
+        if not text or not re.search(r"--(?:LINK|DISABLE)", text):
             continue
         for line in text.splitlines():
             # 只看 `--` 之后的部分：SQL 里 `--` 到行尾都是注释，标记既可能单独成行，
@@ -950,7 +982,7 @@ def check_sql_lint(root, d):
     ② INSERT INTO .. (列) VALUES (..) 列/值数目比对（括号平衡扫描，逐 INSERT 语句）；
     ③ CubeSetting 列级 COLNAME 与 SQLScript 输出别名对齐（仅对纯投影 SQL 检查，
        含 CASE/子查询等复杂形态整体跳过，避免误报）。"""
-    for tag in ("SQLScript", "SQLUpdateScript", "SQLNew", "SQLClear"):
+    for tag in ("SQLScript", "SQLUpdateScript", "SQLNew", "SQLRemove", "SQLClear"):
         sql = text_of(root, tag)
         if not sql:
             continue
@@ -1054,8 +1086,9 @@ def validate_tree(root, expect_code=None, expect_num=None, columns=None, env=Non
 
     check_structure(root, d)
     code, num = check_identity(root, d, expect_code, expect_num, env)
-    # 主模型 = 编号 10（samples/README：主模型之外每个 ModelNum 是附加模型）
-    is_main = num == 10
+    # 主模型 = 编号 10，或自带列表/表头模板的模型（索引自证 KEEWAYZUP10#5、
+    # TMESPUR01#9 也是主模型）；其余每个 ModelNum 是附加模型
+    is_main = num == 10 or bool(text_of(root, "H5List") or text_of(root, "H5GridHeader"))
     slots = param_slots(root)
     last = check_params(root, slots, d)
     check_placeholders(root, slots, last, is_main, d)

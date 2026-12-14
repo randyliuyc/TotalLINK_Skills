@@ -66,9 +66,22 @@ GROUP  BY ITMNO
 
 ## 3. 目标模型（选择窗数据源）的写法
 
+**旧风格，对应存量 `LOC#10`**（中文显示别名；新模型不推荐）：
+
 ```sql
 SELECT TOP 100 ITMNO        产品编码
               ,MAX(ITMNAM)  产品名称
+FROM   ITM
+WHERE  ITMNO + ISNULL(ITMNAM, '') LIKE '%{0}%'
+GROUP  BY ITMNO
+ORDER  BY ITMNO
+```
+
+**新风格等价写法**（表列名 + 英文聚合别名，中文标题走 CubeSetting CAPTION）：
+
+```sql
+SELECT TOP 100 ITMNO
+              ,MAX(ITMNAM) QTY_SUM_ITEMNAME
 FROM   ITM
 WHERE  ITMNO + ISNULL(ITMNAM, '') LIKE '%{0}%'
 GROUP  BY ITMNO

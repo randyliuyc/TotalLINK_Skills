@@ -4,7 +4,7 @@
 > 2026-10-29 首批 21 个：QA（质量管理）模块运行器模型。
 > 2026-11-04 扩充 22 个：APP（KEEWAYZUPPDA）、FB（TMESPUR）与运行器增量（ERAQA/KEEWAYZUPSCH），见文末清单。
 > **样例盘点发现（2026-10-29）：全部使用旧 `~` 分隔符，0 处 `~<!>~`；产出时必须用新分隔符。**
-> 全量语料（640 个 XML）在 `../samples-corpus/`，索引见 `../samples-index.md`。
+> 全量语料（673 个 XML）在 `../samples-corpus/`，索引见 `../samples-index.md`。
 
 ## 文件清单与覆盖的教学点
 

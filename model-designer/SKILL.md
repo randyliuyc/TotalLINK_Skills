@@ -26,7 +26,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 下文一律写完整入口：`python3 scripts/tlk.py model ...`。
 
-- **`dict`**：**字典模型（dmCode/dmNum）与连接/库（conn/db）不设缺省值，也不自行试探**——这些值随环境而异（多连接多库并存），猜错只会得到 500 或空列，还会把「环境未开通」误判成「参数不对」。配置齐全时（项目配置 `dict` 键，或 CLI 传入）正常返回归一化列清单。**配置缺失时命令报 `CONFIG` 并列出缺哪几项**：此时去问用户三项参数（①字典模型 dmCode/dmNum ②连接代码 conn ③数据库名 db），拿到后用 `--code/--num/--conn/--db --save` 落进 `~/.totallink/config.json` 项目节 `dict` 键，后续查询直接复用该配置。模型存在但调用失败 → 按返回的 `hint` 走（同样先问用户，不换编号试探）。返回列与已知词汇表对不上 → 原样输出 schema+样例行并标注「列映射未知」，**不猜**，问用户各列含义。
+- **`dict`**：**字典模型（dmCode/dmNum）与连接/库（conn/db）不设缺省值，也不自行试探**——参数取法与落配置见硬规则 10。配置齐全时（项目配置 `dict` 键，或 CLI 传入）正常返回归一化列清单。**配置缺失时命令报 `CONFIG` 并列出缺哪几项**。模型存在但调用失败 → 按返回的 `hint` 走。返回列与已知词汇表对不上 → 原样输出 schema+样例行并标注「列映射未知」，**不猜**，问用户各列含义。
 - **`validate` 的输出去看 `summary` 与 `diagnostics`**（`error` / `warning` / `info`）；顶层出现 `error` 字段表示有 error 级诊断（`VALIDATE`）或文件读不到（`IO`）。诊断项自带 `code` 与 `path`，按 `path` 定位到字段/列。
 - `validate [dmCode dmNum]` 校验 XML 内嵌编号是否等于给定期望值——以样例为模板改名时用它防混淆。`--env fb` 检查 500 伴生模型、`#FORMDATA#` 写法；`--env app` 检查 H5 族字段成对性与 `H5PARA` 非空。
 - `--columns` 取 `model run` 返回的 `columns`（逗号分隔），用于检查 CubeSetting 是否覆盖实际返回列。
@@ -39,7 +39,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 0. **任务书门禁**：生成任何 XML 之前，必须先按 `references/discovery.md` 完成问卷并落盘任务书（`<CODE>#<NUM>-brief.md`），经用户确认。任务书未确认前只允许事实调查（字典查询、样例检索），不允许产出 XML。
 1. **编号直接询问用户**：`ModelCode` / `ModelNum` 向用户索取。编号规则（2026-11-25 定）：`eModelAttachNum` 编号段语义（`references/samples/README.md`）**只约束附加模型**——独立主模型不受此表限制，用户指定编号直接采用；表外编号按「独立 AI 工具身份」登记，不套附加模型语义；附加模型语义不符时向用户提示并在任务书 §1 记录偏离，验收优先核对运行器行为。任务书 §1 注明编号身份判断（主模型/附加模型）。
 2. **环境相关值必须问用户，但提供默认值**：
-   - 连接代码（`ConnString`，与 `--LINKSCRIPTGET@连接代码:` 同域）：默认 `LINKDB`，用户确认或改写（**仅作推荐值，不确认不落库**；`model dict` 的 conn/db 无缺省，必须问到确切值）；
+   - 连接代码（`ConnString`，与 `--LINKSCRIPTGET@连接代码:` 同域）：默认 `LINK01`，用户确认或改写（**仅作推荐值，不确认不落库**；`model dict` 的 conn/db 取法见硬规则 10）；
    - 模块前缀（系统缩写+模块缩写）：问用户，不沿用样例值；
    - CubeSetting 语言集合：默认 `zh` + `en`（每列×每语言一条），需要更多语言由用户给代码（如 `vi` → `LANGUAGE-vi`）；
    - `ImageFile` 的 `#LINKRES#` 数字取 0~99 随机即可，不必问。
@@ -57,7 +57,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 ## 工作流
 
-1. **需求澄清 = 问卷（阶段 0 + 问题库）**：严格按 `references/discovery.md` 执行——先判定目标（含第五目标「AI 调用」⑧，AI-only 走精简模板）与能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面；一次一题、附推荐、能查的事实不问。数据面第一件事：**L1-0 存量模型族核查**——`SEARCHLIST/10`（各环境均有，params 三参见 discovery.md）按模型代码前缀拉全量存量模型族再判缺口；然后 `model dict` 拉列清单（**首次查询前先按硬规则 10 问用户要 dmCode/dmNum/conn/db 并 `--save` 落配置**；`SYSTEMCODE/30` 报错按 `references/environments.md` 的三参兜底走，不走 SQL 反推）。
+1. **需求澄清 = 问卷（阶段 0 + 问题库）**：严格按 `references/discovery.md` 执行——先判定目标（含第五目标「AI 调用」⑧，AI-only 走精简模板）与能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面；一次一题、附推荐、能查的事实不问。数据面第一件事：**L1-0 存量模型族核查**——`SEARCHLIST/10`（各环境均有，params 三参见 discovery.md）按模型代码前缀拉全量存量模型族再判缺口；然后 `model dict` 拉列清单（**首次查询前按硬规则 10 落配置**；`SYSTEMCODE/30` 报错按 `references/environments.md` 的三参兜底走，不走 SQL 反推）。
    *完成判据：能力清单、模型族构成、列清单、参数表全部齐备。*
 2. **落盘任务书**：按 `discovery.md` 模板写 `<CODE>#<NUM>-brief.md`，交用户确认。**未确认不得生成 XML**（硬规则 0）。
 3. **找模板与能力发现**：

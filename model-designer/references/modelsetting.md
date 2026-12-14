@@ -1,6 +1,6 @@
 # ModelSetting JSON 键词汇表
 
-> 权威来源：运行时真实读取代码（行号锚定）+ 21 个样例。**设计器没有 UI 开关生成这个 JSON——全部手写**（`fDataModel.vb` 的 `medModelSetting` 编辑框直存 `MODELSETTING` 列）。
+> 权威来源：运行时真实读取代码（行号锚定）+ 精选样例（见 `samples-index.md`）。**设计器没有 UI 开关生成这个 JSON——全部手写**（`fDataModel.vb` 的 `medModelSetting` 编辑框直存 `MODELSETTING` 列）。
 
 ## 解析机制（生成前必知）
 

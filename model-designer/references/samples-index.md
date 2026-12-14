@@ -30,10 +30,10 @@
 | APP | 参数区满配 | 附加 #501 | 参数四件套 01~10 | `KEEWAYZUP5010X#501-扫码检验.xml` | 10 槽全用 + 必填默认值（该文件用全角 `？`，生成仍按半角 `?`）+ SQLClear INSERT 提交。**注意：该文件 H5Para 实际为空**——APP 框架可按 ParaLabel 自动渲染参数表单，但校验器要求显式 H5Para（服务端兜底已删除），生成时必须写 |
 | APP | 提交/动作双承载 | 附加 #21 | SQLClear+CallFunction | `KEEWAYZUP1010X#21-提交.xml` | `--LINKREFRESH:目标模型(参数)` 声明刷新 + `#LINKID_ACTION#` 批次 + `CALLFUNCTION~X3WEB~RUN`（旧分隔符→产出用 `~<!>~`） |
 | APP | 主从子表 | 附加 #700 | H5List | `KEEWAYZUP1010X#700-APP收货明细.xml` | 主模型 SQL 头 `--LINKDETAILLIST(code,num,para...)` 挂载；子 SQL 输出 `pid` 匹配父卡片 `id`；行级删除按钮；`AllDataTreatTitle`=批量操作标题；SQLRemove |
-| APP | 行删除传参范式 | 附加 #700 | SQLRemove | `KEEWAYZUP1010X#700-APP收货明细.xml`、`KEEWAYZUP2010X#700-移库明细.xml` | **APP 按钮删除：SQLRemove 用 `{0}` 不用 `#LINKROWID#`**——按钮 `para="#LINKROWID#" script="3"` 把行 ID 当模型参数传入；`#LINKROWID#` 行级令牌只在 Client/运行器行编辑上下文可用（详见 `app-buttons.md` §0） |
-| APP | 新建按钮范式 | 主模型 #10 | H5List | `KEEWAYZUP30#10-移库领料-工单-废弃.xml` | `linkquick="8" btnid="501" id="linknewrecord" linkparafill="1" linkrefresh="1"` 打开附加模型参数表单；`linkparafill` 参数预填疑似按位置对齐主模型参数【待源码核实】，设计时附加模型参数 01/02 与主模型同名同义 |
-| APP | 明细行内编辑 | 附加 #701 | SQLUpdateScript+SQLNew | `KEEWAYZUP1010X#701-批量导入粘贴收货明细.xml` | `--LINKEDITMODE` + `@列名@` 取新值 + `WHERE PK_0='#LINKROWID#'`；SQLNew 首行 `--LINKADDNEWROWS` |
-| APP | 开窗选择窗 | 独立模型 #10 | SQLScript | `KEEWAYZUP.LOC#10-选择库位.xml` | linkdatasearch 数据源范式：中文别名输出列、`LIKE '%{0}%'` 关键字过滤；**CubeSetting COLNAME 必须等于 SQL 别名**，否则 APP 列表有行但数据空白（契约详见 `datasearch-windows.md`） |
+| APP | 行删除传参范式 | 附加 #700 | SQLRemove | `KEEWAYZUP1010X#700-APP收货明细.xml`、`samples-corpus/KEEWAYZUPPDA/KEEWAYZUP2010X#700-移库明细.xml` | **APP 按钮删除：SQLRemove 用 `{0}` 不用 `#LINKROWID#`**——按钮 `para="#LINKROWID#" script="3"` 把行 ID 当模型参数传入；`#LINKROWID#` 行级令牌只在 Client/运行器行编辑上下文可用（详见 `app-buttons.md` §0） |
+| APP | 新建按钮范式 | 主模型 #10 | H5List | `samples-corpus/KEEWAYZUPPDA/KEEWAYZUP30#10-移库领料-工单-废弃.xml` | `linkquick="8" btnid="501" id="linknewrecord" linkparafill="1" linkrefresh="1"` 打开附加模型参数表单；`linkparafill` 参数预填按名字匹配（已核实），设计时附加模型参数 01/02 与主模型同名同义 |
+| APP | 明细行内编辑 | 附加 #701 | SQLUpdateScript+SQLNew | `samples-corpus/KEEWAYZUPPDA/KEEWAYZUP1010X#701-批量导入粘贴收货明细.xml` | `--LINKEDITMODE` + `@列名@` 取新值 + `WHERE PK_0='#LINKROWID#'`；SQLNew 首行 `--LINKADDNEWROWS` |
+| APP | 开窗选择窗 | 独立模型 #10 | SQLScript | `samples-corpus/KEEWAYZUPPDA/KEEWAYZUP.LOC#10-选择库位.xml` | linkdatasearch 数据源范式：中文别名输出列、`LIKE '%{0}%'` 关键字过滤；**CubeSetting COLNAME 必须等于 SQL 别名**，否则 APP 列表有行但数据空白（契约详见 `datasearch-windows.md`） |
 | APP | 图片展示 | 附加 #703 | H5List/JavaScript | `KEEWAYZUP2010X#703-图片展示.xml` | BLOB→base64 + `linkMediaImages` + 双指缩放 JS |
 
 ### FB（TMESPUR，百隆越南采购）

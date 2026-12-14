@@ -57,7 +57,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 ## 工作流
 
-1. **需求澄清 = 问卷（阶段 0 + 问题库）**：严格按 `references/discovery.md` 执行——先判定目标（含第五目标「AI 调用」⑧，AI-only 走精简模板）与能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面；一次一题、附推荐、能查的事实不问。数据面第一件事：**L1-0 存量模型族核查**——`SEARCHLIST/10`（各环境均有，params 三参见 discovery.md）按模型代码前缀拉全量存量模型族再判缺口；然后 `model dict` 拉列清单（**首次查询前按硬规则 10 落配置**；`SYSTEMCODE/30` 报错按 `references/environments.md` 的三参兜底走，不走 SQL 反推）。
+1. **需求澄清 = 问卷（阶段 0 + 问题库）**：访谈执行方式（一次一题、附推荐、事实自查、共识前不动手）见 `references/interview-discipline.md`；问卷内容严格按 `references/discovery.md` 执行——先判定目标（含第五目标「AI 调用」⑧，AI-only 走精简模板）与能力组（①~⑦），再按层问 L1 数据面 → L2 交互面 → L3 验收面。数据面第一件事：**L1-0 存量模型族核查**——`SEARCHLIST/10`（各环境均有，params 三参见 discovery.md）按模型代码前缀拉全量存量模型族再判缺口；然后 `model dict` 拉列清单（**首次查询前按硬规则 10 落配置**；`SYSTEMCODE/30` 报错按 `references/environments.md` 的三参兜底走，不走 SQL 反推）。
    *完成判据：能力清单、模型族构成、列清单、参数表全部齐备。*
 2. **落盘任务书**：按 `discovery.md` 模板写 `<CODE>#<NUM>-brief.md`，交用户确认。**未确认不得生成 XML**（硬规则 0）。
 3. **找模板与能力发现**：
@@ -99,7 +99,7 @@ description: 设计 TotalLINK 数据模型（SYSSEARCH）并落库验证——�
 
 | 任务 | 必读 |
 |------|------|
-| 任何模型需求（第一入口） | `references/discovery.md`（问卷 + 任务书模板） |
+| 任何模型需求（第一入口） | `references/discovery.md`（问卷 + 任务书模板）、`references/interview-discipline.md`（访谈执行方式：一次一题、附推荐、事实自查、共识前不动手） |
 | 目标环境含 AI 调用（AI-only 或混合） | `references/aiaction-authoring.md`（scriptType 0~4 写法、占位符红线、批量写入、动作模型行为） |
 | 写 SQL 脚本前预查运行期陷阱（CTE 分号、bit 聚合、日期空值、并发） | `references/sql-pitfalls.md` |
 | 换新环境配置（连接码、字典可用性、登录用户来源、日期空值表示） | `references/environments.md`（按环境填写档案） |

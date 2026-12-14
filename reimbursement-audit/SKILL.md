@@ -1,42 +1,33 @@
 ---
 name: reimbursement-audit
 description:
-  TotalLINK 报销单全流程审计 Skill。自动完成：查询报销单 → 下载附件识别发票 → 生成审计报告（Markdown）→ 生成 PDF → 发送邮件。
+  TotalLINK 报销单审计 Skill。自动完成：查询报销单 → 下载附件识别发票 → 生成审计报告（Markdown）。
 metadata:
   dependencies:
     - totallink
-    - email-sender
-    - pdf-generator
   workbuddy:
     env:
       TOTALLINK_AUTH_TOKEN: ""
       TOTALLINK_BASE_URL: "http://124.71.144.80:8088"
-      SMTP_HOST: "smtp.163.com"
-      SMTP_PORT: "465"
-      SMTP_FROM: ""
-      SMTP_TO: ""
-    note: "Token + SMTP 授权码需首次配置后持久化。SMTP 凭据存 ~/.totallink/smtp.json（chmod 600），严禁写入 MEMORY.md"
+    note: "Token 需首次配置后持久化，配置存 ~/.totallink/config.json（权限 600），严禁写入 MEMORY.md"
 ---
 
 > **安全约定（上游自带，更新时勿回退）**
-> 1. 发件人 / 收件人一律不硬编码，发送前必须向用户确认收件人地址
-> 2. SMTP 授权码存 `~/.totallink/smtp.json`（权限 600），**禁止**写入 `~/.workbuddy/MEMORY.md` 等会被注入模型上下文的文件
-> 3. Python 解释器路径通过 `TOTALLINK_PYTHON` 环境变量覆盖，仓库不内置机器相关的绝对路径
+> 1. 认证令牌存 `~/.totallink/config.json`（权限 600），**禁止**写入 `~/.workbuddy/MEMORY.md` 等会被注入模型上下文的文件
+> 2. Python 解释器路径通过 `TOTALLINK_PYTHON` 环境变量覆盖，仓库不内置机器相关的绝对路径
 
 # TotalLINK 报销单审计
 
 ## 概述
 
-从 TotalLINK 后端直接查询报销单数据，逐单下载附件并识别发票内容，生成合规审计报告（Markdown + PDF），自动发送邮件。所有 API 调用直连 TotalLINK 后端。
+从 TotalLINK 后端直接查询报销单数据，逐单下载附件并识别发票内容，生成合规审计报告（Markdown）。所有 API 调用直连 TotalLINK 后端。
 
-**默认执行节奏（分段确认制）**：Step 1~5 生成 Markdown 报告后**必须停下**，等用户检查确认后才可进入 Step 6（PDF + 邮件）。邮件是不可逆动作，禁止跳过 md 确认点直接发送。
+**默认执行节奏**：Step 1~5 生成 Markdown 报告后，把报告路径与要点交给用户；不生成 PDF、不发送邮件。
 
 ## 前置条件
 
 - **TotalLINK 项目选择**：参照 `totallink` skill 完成项目选择和认证配置
 - **API 调用**：通过 `totallink` skill 的 `scripts/tlk.py call` 调用
-- 邮件 SMTP 配置：参照 `email-sender` skill。首次使用向用户索取发件人邮箱与 SMTP 授权码，保存到 `~/.totallink/smtp.json`（权限 600）；**收件人每次执行时向用户确认**
-- PDF 生成工具链：由 `pdf-generator` skill 承担，渲染统一走 Chrome headless（本机 WeasyPrint 缺 gobject 不可用，已废弃）
 - Python 环境：需准备装有 `pdfplumber`、`requests` 的 Python，路径导出为 `TOTALLINK_PYTHON`
 
 > 为简化下文命令，先执行：
@@ -75,8 +66,7 @@ outputs/exp_audit_<yyyymm>/
 │   ├── invoices_index.json   # 发票索引：单号、发票号、开票日期、价税合计、来源(pdf/jpg)
 │   └── invoice_texts/        # PDF 发票文本提取结果（JPG 无文本，写 _README 说明）
 ├── 审计报告.md
-├── 审计报告.pdf
-└── （可选）duplicate-report.json / render-notes.html
+└── （可选）duplicate-report.json
 ```
 
 中间数据（API 原始返回、发票提取文本）**必须落盘到 evidence/**，不要留在 /tmp——跨月查重依赖历史 invoices_index.json。
@@ -305,89 +295,17 @@ with pdfplumber.open('path.pdf') as pdf:
 - 报告中需明确写出「票据合计 vs 报销金额」的差额（无差额写「一致」），以及发票开票日期与费用日期的间隔
 - 报告末尾必须加上声明：`本报告由 TotalLINK AI 助手自动生成，仅供参考，最终审批以人工审核为准。`
 
-**Pandoc 安全规则（参照 PDF 生成 Skill）：**
-- 禁止 `[X]` `[!]` `[OK]` → 使用 `X` `!` `OK`
-- 禁止 `\*文本\*` → 使用 `*文本*`
-- 每个表格前后必须有空行
-
 ---
 
-### Step 6：生成 PDF + 发送邮件
+### Step 6：交付审计报告
 
-参照 `pdf-generator` skill 和 `email-sender` skill。
+把 `审计报告.md` 的路径与要点交给用户：
 
-**生成 PDF（Chrome headless）：**
+- 报告路径：`outputs/exp_audit_<yyyymm>/审计报告.md`；
+- 总体结论、风险评级，以及需要用户处理的问题清单；
+- 查重发现的重复发票及归属建议（如有）。
 
-> 排版与渲染统一由 `pdf-generator` skill 承担。WeasyPrint 路径已废弃（本机缺 `libgobject-2.0-0`，`import weasyprint` 直接报错），不要尝试。Chrome 不支持 @page 页码计数器，PDF 无页码（已接受此限制；需要页码时在 Chrome 打印对话框勾选「页眉和页脚」）。
-
-```bash
-cd /path/to/outputs/exp_audit_<yyyymm>
-# <SKILL_DIR> = totallink skill 安装目录，如 ~/.workbuddy/skills/totallink
-
-# 1. 按 pdf-generator skill 的排版规范生成自包含 HTML（见其工作流第 4 步，
-#    排版依据该 skill 的 references/print-css.md 与 references/visual-design.md）
-
-# 2. 渲染 PDF（脚本自动探测 Chrome，不硬编码浏览器路径）
-"<SKILL_DIR>/pdf-generator/scripts/render_pdf.sh" 审计报告.html 审计报告.pdf
-
-# 3. 校验页数与关键内容（NFKC 归一化已内置于脚本）
-"$TOTALLINK_PYTHON" "<SKILL_DIR>/pdf-generator/scripts/verify_pdf.py" \
-  审计报告.pdf --expect "执行摘要" "结论" --max-pages 30
-```
-
-校验提示：用 pdfplumber 检查页数与关键内容时，Chrome 嵌入字体的 ToUnicode 会把「一/风/车」等映射为康熙部首码位（U+2E80~2FDF），提取文本需先做 NFKC 归一化再比对，否则会误判缺内容；视觉渲染不受影响。
-
-**发送邮件（仅 PDF 附件）：**
-
-> ⚠️ **发送前必须向用户确认收件人地址**，不得使用任何硬编码地址。邮件是不可逆的外部动作，未取得明确同意前禁止调用 `send_message`。
-
-配置读取优先级：`~/.totallink/smtp.json`（权限 600）→ 缺失则向用户索取发件人邮箱与 SMTP 授权码。
-
-`~/.totallink/smtp.json` 格式：
-
-```json
-{
-  "host": "smtp.163.com",
-  "port": 465,
-  "from_addr": "your邮箱@example.com",
-  "password": "SMTP授权码"
-}
-```
-
-```python
-import json, os, smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.base import MIMEBase
-from email.mime.text import MIMEText
-from email import encoders
-
-SMTP_CFG = os.path.expanduser("~/.totallink/smtp.json")
-if not os.path.exists(SMTP_CFG):
-    raise SystemExit("未配置 SMTP，请向用户索取发件人邮箱与授权码后写入 ~/.totallink/smtp.json（chmod 600）")
-cfg = json.load(open(SMTP_CFG, encoding="utf-8"))
-
-from_addr = cfg["from_addr"]
-to_addr = "<用户本次确认的收件人地址>"   # 必须经用户确认，禁止硬编码
-
-msg = MIMEMultipart()
-msg["From"] = from_addr
-msg["To"] = to_addr
-msg["Subject"] = "本周报销单审计分析报告"
-msg.attach(MIMEText("报销单审计报告见附件，请查收。", "plain", "utf-8"))
-
-with open("审计报告.pdf", "rb") as f:
-    attachment = MIMEBase("application", "octet-stream")
-    attachment.set_payload(f.read())
-    encoders.encode_base64(attachment)
-    attachment.add_header("Content-Disposition", "attachment", filename=("utf-8", "", "审计报告.pdf"))
-    msg.attach(attachment)
-
-with smtplib.SMTP_SSL(cfg.get("host", "smtp.163.com"), cfg.get("port", 465), timeout=30) as server:
-    server.login(from_addr, cfg["password"])
-    server.send_message(msg)
-
-print(f"邮件已发送至 {to_addr}")
-```
+本 Skill 到 Markdown 报告为止：不生成 PDF、不发送邮件，也不向用户索要发件人 / 收件人。
 
 ---
 
@@ -403,12 +321,10 @@ print(f"邮件已发送至 {to_addr}")
 8. **模板行过滤**：表头（/10）与明细（/20）传空参数会返回「单据编号为空」的模板行，须过滤
 9. **JPG vs PDF**：JPG 用多模态直接读取，PDF 用 pdfplumber
 10. **所有 Python 命令**：通过 venv 执行（`$TOTALLINK_PYTHON`）
-11. **SMTP 凭据**：首次向用户索取发件人邮箱与授权码，保存到 `~/.totallink/smtp.json`（chmod 600）；**禁止**写入 `MEMORY.md`
-12. **收件人**：每次执行前向用户确认，**禁止**硬编码、禁止免确认自动发送
-13. **分段确认**：md 报告生成后必须停下等用户确认，才可生成 PDF / 发邮件
-14. **跨单查重**：Step 4.5 强制执行，结果写入报告重复发票专项
-15. **底稿归档**：API 中间数据与发票提取文本一律落盘 `evidence/`，禁止只留 /tmp
-16. **占位值**：明细日期 1900-01-01 = 未填；非发票附件不计入票据合计、不解析内容
+11. **报告交付**：生成 Markdown 报告后把路径与要点交给用户；不生成 PDF、不发送邮件
+12. **跨单查重**：Step 4.5 强制执行，结果写入报告重复发票专项
+13. **底稿归档**：API 中间数据与发票提取文本一律落盘 `evidence/`，禁止只留 /tmp
+14. **占位值**：明细日期 1900-01-01 = 未填；非发票附件不计入票据合计、不解析内容
 
 ## Resources
 
@@ -417,5 +333,3 @@ print(f"邮件已发送至 {to_addr}")
 
 ### 依赖的其他 skill
 - `totallink` — 认证管理、API 格式
-- `email-sender` — SMTP 发送规范
-- `pdf-generator` — Markdown → HTML → PDF 自动流程（Chrome headless）
